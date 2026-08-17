@@ -1,0 +1,9 @@
+{
+  "date": "2026-08-17",
+  "framework": "fresh Vite + React + TypeScript project",
+  "fontStack": "introduced by Hallmark",
+  "palette": "introduced by Hallmark",
+  "motion": "motion-cut",
+  "spacing": "4pt token scale",
+  "preserved": []
+}
