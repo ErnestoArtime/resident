@@ -1,25 +1,73 @@
-import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, FileText, House, ImagePlus, Send, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, FileText, House, ImagePlus, LoaderCircle, Send, ShieldCheck, UserRound, X } from 'lucide-react';
 import { useState } from 'react';
-import type { Incident } from '../domain/types';
+import type { Incident, NewIncidentInput, Property, Resident, Room } from '../domain/types';
 
 type ResidentScreen = 'onboarding' | 'home' | 'report' | 'success';
+type VerificationState = 'idle' | 'processing' | 'verified';
 
-export function ResidentApp({ onCreateIncident }: { onCreateIncident: (incident: Omit<Incident, 'id' | 'createdAt'>) => void }) {
+export function ResidentApp({ resident, property, room, incidents, onCreateIncident }: {
+  resident: Resident;
+  property: Property;
+  room: Room;
+  incidents: Incident[];
+  onCreateIncident: (incident: NewIncidentInput) => string;
+}) {
   const [screen, setScreen] = useState<ResidentScreen>('onboarding');
   const [step, setStep] = useState(1);
+  const [email, setEmail] = useState('lucia@example.com');
+  const [phone, setPhone] = useState('+34 600 123 456');
+  const [contactError, setContactError] = useState('');
+  const [verification, setVerification] = useState<VerificationState>('idle');
   const [description, setDescription] = useState('La luz del pasillo parpadea desde esta mañana.');
   const [commonArea, setCommonArea] = useState(true);
+  const [photoAdded, setPhotoAdded] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [createdIncidentCode, setCreatedIncidentCode] = useState<string | null>(null);
+  const createdIncident = incidents.find((incident) => incident.code === createdIncidentCode);
 
-  const continueOnboarding = () => step < 3 ? setStep((current) => current + 1) : setScreen('home');
+  const continueOnboarding = () => {
+    if (step === 1) {
+      if (!email.includes('@') || phone.replace(/\D/g, '').length < 9) {
+        setContactError('Introduce un email y un teléfono válidos para continuar.');
+        return;
+      }
+      setContactError('');
+      setStep(2);
+      return;
+    }
+    if (step === 2 && verification !== 'verified') return;
+    if (step < 3) setStep(3);
+    else setScreen('home');
+  };
+
+  const verifyIdentity = () => {
+    setVerification('processing');
+    window.setTimeout(() => setVerification('verified'), 650);
+  };
+
   const submitIncident = () => {
     if (!description.trim()) return;
     setIsSending(true);
     window.setTimeout(() => {
-      onCreateIncident({ propertyId: 'PROP-101', title: 'Luz del pasillo', description: description.trim(), category: 'Electricidad', urgency: 'Media', status: 'Nueva', commonArea, source: 'Residente', aiSummary: 'Zona común detectada. Revisar luminaria y confirmar disponibilidad del técnico.' });
+      const code = onCreateIncident({
+        propertyId: property.id,
+        residentId: resident.id,
+        title: commonArea ? 'Luz del pasillo' : 'Incidencia en la habitación',
+        description: description.trim(),
+        commonArea,
+        source: 'Residente',
+      });
+      setCreatedIncidentCode(code);
       setIsSending(false);
       setScreen('success');
-    }, 700);
+    }, 500);
+  };
+
+  const resetOnboarding = () => {
+    setStep(1);
+    setVerification('idle');
+    setContactError('');
+    setScreen('onboarding');
   };
 
   return (
@@ -27,35 +75,36 @@ export function ResidentApp({ onCreateIncident }: { onCreateIncident: (incident:
       <section className="resident-product">
         {screen === 'onboarding' && (
           <>
-            <header className="resident-header"><div className="resident-logo"><House /></div><span>Tu llegada a Colivia Centro</span></header>
+            <header className="resident-header"><div className="resident-logo"><House /></div><span>Tu llegada a {property.name}</span></header>
             <div className="step-track" aria-label={`Paso ${step} de 3`}>{[1, 2, 3].map((item) => <span className={item <= step ? 'is-active' : ''} key={item} />)}</div>
             <section className="onboarding-panel">
-              {step === 1 && <><span className="onboarding-icon"><UserRound /></span><p className="overline">Paso 1 de 3</p><h1>Empecemos por ti.</h1><p>Confirma cómo podemos avisarte durante tu estancia.</p><label>Email<input type="email" defaultValue="lucia@example.com" /></label><label>Teléfono<input type="tel" defaultValue="+34 600 123 456" /></label></>}
-              {step === 2 && <><span className="onboarding-icon"><Camera /></span><p className="overline">Paso 2 de 3</p><h1>Verifica tu identidad.</h1><p>Comprobamos los datos necesarios al momento. La imagen del documento no se conserva.</p><button className="document-action"><FileText /> Simular verificación</button><small className="privacy-copy"><ShieldCheck /> Procesamiento efímero · sin copia almacenada</small></>}
-              {step === 3 && <><span className="onboarding-icon onboarding-icon--success"><CircleCheck /></span><p className="overline">Paso 3 de 3</p><h1>Todo preparado.</h1><p>Revisa los datos antes de entrar en tu espacio.</p><dl className="review-list"><div><dt>Alojamiento</dt><dd>Colivia Centro</dd></div><div><dt>Habitación</dt><dd>2B</dd></div><div><dt>Entrada</dt><dd>18 ago, desde las 15:00</dd></div></dl></>}
+              {step === 1 && <><span className="onboarding-icon"><UserRound /></span><p className="overline">Paso 1 de 3</p><h1>Empecemos por ti.</h1><p>Confirma cómo podemos avisarte durante tu estancia.</p><label>Email<input aria-invalid={Boolean(contactError)} type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label><label>Teléfono<input aria-invalid={Boolean(contactError)} type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>{contactError && <p className="form-error" role="alert">{contactError}</p>}</>}
+              {step === 2 && <><span className="onboarding-icon"><Camera /></span><p className="overline">Paso 2 de 3</p><h1>Verifica tu identidad.</h1><p>Comprobamos los datos necesarios al momento. La imagen del documento no se conserva.</p><button className={verification === 'verified' ? 'document-action is-success' : 'document-action'} disabled={verification === 'processing'} aria-busy={verification === 'processing'} onClick={verifyIdentity}>{verification === 'processing' ? <><span className="spin"><LoaderCircle /></span> Extrayendo datos…</> : verification === 'verified' ? <><CircleCheck /> Identidad verificada</> : <><FileText /> Simular verificación</>}</button><small className="privacy-copy"><ShieldCheck /> Procesamiento efímero · sin copia almacenada</small></>}
+              {step === 3 && <><span className="onboarding-icon onboarding-icon--success"><CircleCheck /></span><p className="overline">Paso 3 de 3</p><h1>Todo preparado.</h1><p>Revisa los datos antes de entrar en tu espacio.</p><dl className="review-list"><div><dt>Alojamiento</dt><dd>{property.name}</dd></div><div><dt>Habitación</dt><dd>{room.label}</dd></div><div><dt>Contacto</dt><dd>{email}</dd></div><div><dt>Entrada</dt><dd>18 ago, desde las 15:00</dd></div></dl></>}
             </section>
-            <button className="resident-primary" onClick={continueOnboarding}>{step === 3 ? 'Entrar en mi espacio' : 'Continuar'} <ArrowRight /></button>
+            <button className="resident-primary" disabled={step === 2 && verification !== 'verified'} onClick={continueOnboarding}>{step === 3 ? 'Entrar en mi espacio' : 'Continuar'} <ArrowRight /></button>
           </>
         )}
         {screen === 'home' && (
           <>
-            <header className="resident-home-header"><div><p>Colivia Centro · Hab. 2B</p><h1>Hola, Lucía.</h1></div><span className="avatar">L</span></header>
+            <header className="resident-home-header"><div><p>{property.name} · Hab. {room.label}</p><h1>Hola, {resident.firstName}.</h1></div><span className="avatar">{resident.firstName.slice(0, 1)}</span></header>
             <section className="stay-card"><span><House /></span><div><p>Tu estancia</p><h2>Todo listo para llegar</h2><small>Acceso disponible desde mañana a las 15:00</small></div></section>
+            {createdIncident && <section className="resident-incident-status" aria-live="polite"><small>{createdIncident.code}</small><strong>{createdIncident.triageStatus === 'pending' ? 'Analizando tu aviso' : createdIncident.status === 'En curso' ? 'Técnico asignado' : 'Aviso clasificado'}</strong><span>{createdIncident.triage?.reason ?? 'Estamos buscando el equipo adecuado.'}</span></section>}
             <section className="resident-options"><h2>¿Qué necesitas?</h2><button onClick={() => setScreen('report')}><span><ImagePlus /></span><span><strong>Comunicar una incidencia</strong><small>Cuéntanos qué ocurre y te mantenemos al día.</small></span><ArrowRight /></button></section>
           </>
         )}
         {screen === 'report' && (
           <>
             <header className="resident-subheader"><button onClick={() => setScreen('home')} aria-label="Volver"><ArrowLeft /></button><span>Nueva incidencia</span><i /></header>
-            <section className="report-panel"><p className="overline">Te ayudamos</p><h1>¿Qué ha ocurrido?</h1><p>Describe el problema con tus palabras. Lo enviaremos al equipo adecuado.</p><label>Descripción<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={5} /></label><button className="attachment-button"><ImagePlus /> Añadir una foto</button><label className="check-row"><input type="checkbox" checked={commonArea} onChange={(event) => setCommonArea(event.target.checked)} /><span><strong>Es una zona compartida</strong><small>Avisaremos también a los demás residentes.</small></span></label></section>
+            <section className="report-panel"><p className="overline">Te ayudamos</p><h1>¿Qué ha ocurrido?</h1><p>Describe el problema con tus palabras. Lo enviaremos al equipo adecuado.</p><label>Descripción<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={5} /></label>{photoAdded ? <div className="attachment-preview"><ImagePlus /><span><strong>pasillo.jpg</strong><small>Foto simulada · 1,2 MB</small></span><button aria-label="Quitar foto" onClick={() => setPhotoAdded(false)}><X /></button></div> : <button className="attachment-button" onClick={() => setPhotoAdded(true)}><ImagePlus /> Añadir una foto</button>}<label className="check-row"><input type="checkbox" checked={commonArea} onChange={(event) => setCommonArea(event.target.checked)} /><span><strong>Es una zona compartida</strong><small>Avisaremos también a los demás residentes.</small></span></label></section>
             <button className="resident-primary" disabled={isSending || !description.trim()} onClick={submitIncident}>{isSending ? 'Enviando…' : 'Notificar incidencia'} <Send /></button>
           </>
         )}
         {screen === 'success' && (
-          <section className="success-panel"><span><Check /></span><p className="overline">Aviso recibido</p><h1>Ya estamos en ello.</h1><p>Estamos localizando al técnico disponible. Verás cualquier novedad en esta pantalla.</p><div className="success-reference"><small>Referencia</small><strong className="mono">INC-304</strong></div><button className="resident-primary" onClick={() => setScreen('home')}>Volver a mi espacio</button></section>
+          <section className="success-panel"><span><Check /></span><p className="overline">Aviso recibido</p><h1>Ya estamos en ello.</h1><p>{createdIncident?.triageStatus === 'classified' ? 'Ya hemos clasificado el aviso y recomendado un proveedor al host.' : 'Estamos clasificando el aviso y buscando el equipo adecuado.'}</p><div className="success-reference"><small>Referencia</small><strong className="mono">{createdIncidentCode}</strong><span>{createdIncident?.triageStatus === 'pending' ? 'Analizando categoría, prioridad y SLA…' : createdIncident?.triage?.reason}</span></div><button className="resident-primary" onClick={() => setScreen('home')}>Volver a mi espacio</button></section>
         )}
       </section>
-      <aside className="demo-context demo-context--resident"><ShieldCheck /><h2>Privacidad desde el primer paso.</h2><p>La demo refleja el rediseño documental recomendado: extracción puntual, datos mínimos y ninguna copia del documento persistida.</p><button className="text-action" onClick={() => { setStep(1); setScreen('onboarding'); }}>Reiniciar onboarding <ArrowRight /></button></aside>
+      <aside className="demo-context demo-context--resident"><ShieldCheck /><h2>Privacidad desde el primer paso.</h2><p>La demo refleja el rediseño documental recomendado: extracción puntual, datos mínimos y ninguna copia del documento persistida.</p><button className="text-action" onClick={resetOnboarding}>Reiniciar onboarding <ArrowRight /></button></aside>
     </main>
   );
 }

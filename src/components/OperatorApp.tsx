@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowRight, Building2, Check, Gauge, LayoutDashboard, ShieldCheck, Wrench, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { AuditEvent, Incident, IncidentStatus, OperatorModule, Property, Resident } from '../domain/types';
+import type { AuditEvent, ComplianceDecision, Incident, IncidentStatus, IncidentUrgency, OperatorModule, Property, Provider, Resident, Room } from '../domain/types';
 import { Badge } from './Badge';
 import { Brand } from './Brand';
 
@@ -10,22 +10,27 @@ const modules: { id: OperatorModule; label: string; icon: typeof LayoutDashboard
   { id: 'incidents', label: 'Incidencias', icon: Wrench },
 ];
 
-const urgencyTone = (urgency: Incident['urgency']) => urgency === 'Alta' ? 'danger' : urgency === 'Media' ? 'warning' : 'neutral';
+const urgencyTone = (urgency?: IncidentUrgency) => urgency === 'Alta' ? 'danger' : urgency === 'Media' ? 'warning' : 'neutral';
 
-export function OperatorApp({ properties, residents, incidents, events, onIncidentStatus }: {
+export function OperatorApp({ properties, rooms, residents, complianceDecisions, providers, incidents, events, onIncidentStatus, onConfirmTriage }: {
   properties: Property[];
+  rooms: Room[];
   residents: Resident[];
+  complianceDecisions: ComplianceDecision[];
+  providers: Provider[];
   incidents: Incident[];
   events: AuditEvent[];
   onIncidentStatus: (id: string, status: IncidentStatus) => void;
+  onConfirmTriage: (id: string) => void;
 }) {
   const [module, setModule] = useState<OperatorModule>('dashboard');
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
-  const occupied = properties.reduce((sum, item) => sum + item.occupancy.occupied, 0);
-  const capacity = properties.reduce((sum, item) => sum + item.occupancy.total, 0);
+  const occupied = rooms.filter((room) => room.status === 'occupied').length;
+  const capacity = rooms.length;
   const openIncidents = incidents.filter((item) => item.status !== 'Resuelta').length;
   const pendingDocuments = residents.filter((item) => item.documentStatus === 'Pendiente').length;
   const propertyResidents = useMemo(() => selectedProperty ? residents.filter((resident) => resident.propertyId === selectedProperty.id) : [], [residents, selectedProperty]);
+  const selectedDecision = selectedProperty ? complianceDecisions.find((decision) => decision.propertyId === selectedProperty.id) : undefined;
 
   return (
     <div className="operator-shell">
@@ -51,7 +56,7 @@ export function OperatorApp({ properties, residents, incidents, events, onIncide
             </header>
             <section className="metric-strip" aria-label="Indicadores principales">
               <article><span>Ocupación</span><strong>{occupied}/{capacity}</strong><small>habitaciones activas</small></article>
-              <article><span>Incidencias abiertas</span><strong>{openIncidents}</strong><small>{incidents.filter((item) => item.urgency === 'Alta' && item.status !== 'Resuelta').length} de prioridad alta</small></article>
+              <article><span>Incidencias abiertas</span><strong>{openIncidents}</strong><small>{incidents.filter((item) => item.triage?.urgency === 'Alta' && item.status !== 'Resuelta').length} de prioridad alta</small></article>
               <article><span>Documentación</span><strong>{pendingDocuments}</strong><small>revisión pendiente</small></article>
               <article><span>Propiedades</span><strong>{properties.length}</strong><small>regímenes configurados</small></article>
             </section>
@@ -64,9 +69,9 @@ export function OperatorApp({ properties, residents, incidents, events, onIncide
                 <div className="attention-list">
                   {incidents.filter((item) => item.status !== 'Resuelta').map((incident) => (
                     <button key={incident.id} onClick={() => setModule('incidents')}>
-                      <span className={`attention-icon attention-icon--${incident.urgency.toLowerCase()}`}>{incident.urgency === 'Alta' ? <AlertTriangle /> : <Wrench />}</span>
+                      <span className={`attention-icon attention-icon--${incident.triage?.urgency?.toLowerCase() ?? 'pending'}`}>{incident.triage?.urgency === 'Alta' ? <AlertTriangle /> : <Wrench />}</span>
                       <span><strong>{incident.title}</strong><small>{properties.find((item) => item.id === incident.propertyId)?.name} · {incident.createdAt}</small></span>
-                      <Badge tone={urgencyTone(incident.urgency)}>{incident.urgency}</Badge>
+                      <Badge tone={urgencyTone(incident.triage?.urgency)}>{incident.triage?.urgency ?? 'Analizando'}</Badge>
                     </button>
                   ))}
                 </div>
@@ -89,10 +94,10 @@ export function OperatorApp({ properties, residents, incidents, events, onIncide
             <section className="property-list">
               {properties.map((property) => (
                 <button className="property-row" onClick={() => setSelectedProperty(property)} key={property.id}>
-                  <span className="property-index mono">{property.id}</span>
+                  <span className="property-index mono">{property.code}</span>
                   <span className="property-primary"><strong>{property.name}</strong><small>{property.address}</small></span>
-                  <span><small>Ocupación</small><strong>{property.occupancy.occupied}/{property.occupancy.total}</strong></span>
-                  <Badge tone={property.sesEnabled ? 'success' : 'neutral'}>{property.regime}</Badge>
+                  <span><small>Ocupación</small><strong>{rooms.filter((room) => room.propertyId === property.id && room.status === 'occupied').length}/{rooms.filter((room) => room.propertyId === property.id).length}</strong></span>
+                  <Badge tone={complianceDecisions.find((decision) => decision.propertyId === property.id)?.status === 'required' ? 'success' : 'neutral'}>{property.regime}</Badge>
                   <Badge tone={property.aiMode === 'Autopiloto' ? 'accent' : 'neutral'}>{property.aiMode}</Badge>
                   <ArrowRight />
                 </button>
@@ -110,18 +115,17 @@ export function OperatorApp({ properties, residents, incidents, events, onIncide
                   <header><h2>{status}</h2><span>{incidents.filter((item) => item.status === status).length}</span></header>
                   {incidents.filter((item) => item.status === status).map((incident) => (
                     <article className="incident-card" key={incident.id}>
-                      <div className="incident-card__meta"><span className="mono">{incident.id}</span><Badge tone={urgencyTone(incident.urgency)}>{incident.urgency}</Badge></div>
+                      <div className="incident-card__meta"><span className="mono">{incident.code}</span><Badge tone={urgencyTone(incident.triage?.urgency)}>{incident.triage?.urgency ?? 'Analizando'}</Badge></div>
                       <h3>{incident.title}</h3><p>{incident.description}</p>
-                      <div className="ai-note"><Gauge /><span><strong>Clasificación asistida</strong>{incident.aiSummary}</span></div>
+                      <div className="ai-note" aria-live="polite"><Gauge /><span><strong>{incident.triageStatus === 'pending' ? 'Analizando incidencia…' : incident.triageStatus === 'failed' ? 'Revisión manual requerida' : 'Clasificación asistida'}</strong>{incident.triage?.reason ?? 'Calculando categoría, prioridad, proveedor y SLA.'}{incident.triage && <small>{providers.find((provider) => provider.id === incident.triage?.suggestedProviderId)?.name} · SLA {incident.triage.slaHours} h · {Math.round(incident.triage.confidence * 100)}% confianza</small>}</span></div>
                       <div className="incident-card__tags">
-                        <Badge>{incident.category}</Badge>
+                        {incident.triage?.category && <Badge>{incident.triage.category}</Badge>}
                         {incident.commonArea && <Badge tone="accent">Zona común</Badge>}
-                        {incident.source === 'Smart Inbox' && <Badge tone="accent">Desde inbox</Badge>}
                       </div>
                       <small>{properties.find((item) => item.id === incident.propertyId)?.name} · {incident.createdAt}</small>
                       {status !== 'Resuelta' && (
                         <div className="incident-actions">
-                          {status === 'Nueva' && <button onClick={() => onIncidentStatus(incident.id, 'En curso')}>Asignar técnico</button>}
+                          {status === 'Nueva' && incident.triageStatus === 'classified' && <button onClick={() => onConfirmTriage(incident.id)}>Confirmar proveedor</button>}
                           <button className="button-secondary" onClick={() => onIncidentStatus(incident.id, 'Resuelta')}><Check /> Resolver</button>
                         </div>
                       )}
@@ -138,17 +142,17 @@ export function OperatorApp({ properties, residents, incidents, events, onIncide
         <div className="drawer-layer" role="presentation" onMouseDown={() => setSelectedProperty(null)}>
           <aside className="property-drawer" role="dialog" aria-modal="true" aria-labelledby="property-drawer-title" onMouseDown={(event) => event.stopPropagation()}>
             <button className="drawer-close" onClick={() => setSelectedProperty(null)} aria-label="Cerrar ficha"><X /></button>
-            <p className="mono">{selectedProperty.id}</p><h2 id="property-drawer-title">{selectedProperty.name}</h2><p>{selectedProperty.address}</p>
-            <div className="drawer-summary"><div><span>Ocupación</span><strong>{selectedProperty.occupancy.occupied}/{selectedProperty.occupancy.total}</strong></div><div><span>Modo IA</span><strong>{selectedProperty.aiMode}</strong></div></div>
+            <p className="mono">{selectedProperty.code}</p><h2 id="property-drawer-title">{selectedProperty.name}</h2><p>{selectedProperty.address}</p>
+            <div className="drawer-summary"><div><span>Ocupación</span><strong>{rooms.filter((room) => room.propertyId === selectedProperty.id && room.status === 'occupied').length}/{rooms.filter((room) => room.propertyId === selectedProperty.id).length}</strong></div><div><span>Modo IA</span><strong>{selectedProperty.aiMode}</strong></div></div>
             <section className="compliance-note">
               <ShieldCheck />
-              <div><h3>Decisión de cumplimiento registrada</h3><p>{selectedProperty.sesReason}</p><Badge tone={selectedProperty.sesEnabled ? 'success' : 'neutral'}>SES.HOSPEDAJES {selectedProperty.sesEnabled ? 'activo' : 'no aplicable'}</Badge></div>
+              <div><h3>Decisión de cumplimiento registrada</h3><p>{selectedDecision?.rationale}</p><Badge tone={selectedDecision?.status === 'required' ? 'success' : selectedDecision?.status === 'pending_review' ? 'warning' : 'neutral'}>SES.HOSPEDAJES {selectedDecision?.status === 'required' ? 'requerido' : selectedDecision?.status === 'pending_review' ? 'pendiente de revisión' : 'no aplicable'}</Badge><small>Por {selectedDecision?.decidedBy} · vigente desde {selectedDecision?.validFrom}</small></div>
             </section>
             <section>
               <h3>Residentes</h3>
               <div className="resident-list">
                 {propertyResidents.map((resident) => (
-                  <article key={resident.id}><span className="avatar">{resident.firstName.slice(0, 1)}</span><div><strong>{resident.firstName} · Hab. {resident.room}</strong><small className="mono">{resident.id}</small></div><Badge tone={resident.documentStatus === 'Verificada' ? 'success' : 'warning'}>{resident.documentStatus}</Badge></article>
+                  <article key={resident.id}><span className="avatar">{resident.firstName.slice(0, 1)}</span><div><strong>{resident.firstName} · Hab. {rooms.find((room) => room.id === resident.roomId)?.label}</strong><small className="mono">{resident.code}</small></div><Badge tone={resident.documentStatus === 'Verificada' ? 'success' : 'warning'}>{resident.documentStatus}</Badge></article>
                 ))}
               </div>
             </section>

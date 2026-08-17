@@ -37,6 +37,16 @@ operador de diseño.
 9. **Lenguaje neutral y verificable.** No se presenta el producto como mecanismo para evitar
    obligaciones o trazabilidad. La realidad de la actividad prevalece sobre la etiqueta.
 10. **Puertos locales.** Frontend 5173/4173; quedan libres 3000, 8080 y 8090.
+11. **Identidad interna y códigos humanos separados.** Las entidades usan UUID como clave y exponen
+    códigos (`PROP-101`, `INC-301`, etc.) únicamente como referencias legibles.
+12. **Triaje con confirmación humana.** El resultado incluye categoría, urgencia, confianza,
+    justificación, proveedor sugerido y SLA. En Nivel A un servicio asíncrono simulado hace visible
+    el contrato futuro; el host confirma la asignación y toda transición queda en el audit trail.
+13. **Smart Inbox fuera del Nivel A.** No se muestran incidencias atribuidas a un inbox inexistente.
+    Su estructura mínima se evaluará únicamente si un operador de diseño valida ese dolor.
+
+El modelo canónico y sus invariantes se detallan en
+[`docs/adr/0001-modelo-canonico.md`](adr/0001-modelo-canonico.md).
 
 ## Puerta de entrada a Nivel B
 
