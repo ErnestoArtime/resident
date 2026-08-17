@@ -4,6 +4,7 @@ import { App } from './App';
 import { HostApp } from './components/HostApp';
 import { initialIncidents, properties, providers } from './data/demo';
 import { mockTriageService } from './services/mockTriageService';
+import type { Incident } from './domain/types';
 
 afterEach(() => {
   cleanup();
@@ -19,7 +20,7 @@ describe('Resident OS demo', () => {
   });
 
   it('filters the complete host queue when the property changes', () => {
-    render(<HostApp properties={properties} providers={providers} incidents={initialIncidents} onIncidentStatus={vi.fn()} onConfirmTriage={vi.fn()} />);
+    render(<HostApp properties={properties} providers={providers} incidents={initialIncidents} incidentEvents={[]} onIncidentStatus={vi.fn()} onConfirmTriage={vi.fn()} onCorrectTriage={vi.fn()} />);
     expect(screen.getAllByText('Agua caliente intermitente')).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Argüelles 14' }));
@@ -62,6 +63,10 @@ describe('Resident OS demo', () => {
     expect(screen.getAllByText(/proveedor asignado/i)).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Operador' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Propiedades' }));
+    fireEvent.click(screen.getByRole('button', { name: /Colivia Centro/ }));
+    expect(screen.getByText('Verificada')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar ficha' }));
     fireEvent.click(screen.getByRole('button', { name: 'Incidencias' }));
     const inProgressCard = screen.getByText('INC-303').closest('article');
     expect(inProgressCard).not.toBeNull();
@@ -74,6 +79,7 @@ describe('Resident OS demo', () => {
     const resolvedCard = screen.getByText('INC-303').closest('article');
     expect(resolvedCard).not.toBeNull();
     expect(within(resolvedCard?.parentElement as HTMLElement).getByRole('heading', { name: 'Resuelta' })).toBeInTheDocument();
+    expect(screen.getAllByText(/Historial: \d+ eventos auditados/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: /reiniciar datos de demostración/i }));
     expect(screen.queryByText('INC-303')).not.toBeInTheDocument();
@@ -86,5 +92,20 @@ describe('Resident OS demo', () => {
     await act(async () => { vi.advanceTimersByTime(20); });
     const result = await resultPromise;
     expect(result).toMatchObject({ category: 'Mantenimiento', confidence: 0.68, requiresHumanReview: true });
+  });
+
+  it('exposes low confidence and correction actions to the host', () => {
+    const lowConfidenceIncident: Incident = {
+      ...initialIncidents[0],
+      id: '60000000-0000-4000-8000-000000000399',
+      code: 'INC-399',
+      title: 'Ruido extraño en la entrada',
+      triage: { category: 'Mantenimiento', urgency: 'Media', confidence: 0.68, reason: 'No hay suficientes señales para una asignación automática segura.', suggestedProviderId: providers[2].id, slaHours: 8, requiresHumanReview: true },
+    };
+    const onCorrectTriage = vi.fn();
+    render(<HostApp properties={properties} providers={providers} incidents={[lowConfidenceIncident]} incidentEvents={[]} onIncidentStatus={vi.fn()} onConfirmTriage={vi.fn()} onCorrectTriage={onCorrectTriage} />);
+    expect(screen.getByText(/Confianza baja · 68% · Revisión humana/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /cambiar recomendación/i }));
+    expect(onCorrectTriage).toHaveBeenCalledWith(lowConfidenceIncident.id);
   });
 });

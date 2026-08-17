@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowRight, Building2, Check, Gauge, LayoutDashboard, ShieldCheck, Wrench, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { AuditEvent, ComplianceDecision, Incident, IncidentStatus, IncidentUrgency, OperatorModule, Property, Provider, Resident, Room } from '../domain/types';
+import type { AuditEvent, ComplianceDecision, Incident, IncidentAttachment, IncidentEvent, IncidentStatus, IncidentUrgency, OperatorModule, Property, Provider, Resident, Room } from '../domain/types';
 import { Badge } from './Badge';
 import { Brand } from './Brand';
 
@@ -12,16 +12,19 @@ const modules: { id: OperatorModule; label: string; icon: typeof LayoutDashboard
 
 const urgencyTone = (urgency?: IncidentUrgency) => urgency === 'Alta' ? 'danger' : urgency === 'Media' ? 'warning' : 'neutral';
 
-export function OperatorApp({ properties, rooms, residents, complianceDecisions, providers, incidents, events, onIncidentStatus, onConfirmTriage }: {
+export function OperatorApp({ properties, rooms, residents, complianceDecisions, providers, incidents, incidentEvents, attachments, events, onIncidentStatus, onConfirmTriage, onCorrectTriage }: {
   properties: Property[];
   rooms: Room[];
   residents: Resident[];
   complianceDecisions: ComplianceDecision[];
   providers: Provider[];
   incidents: Incident[];
+  incidentEvents: IncidentEvent[];
+  attachments: IncidentAttachment[];
   events: AuditEvent[];
   onIncidentStatus: (id: string, status: IncidentStatus) => void;
   onConfirmTriage: (id: string) => void;
+  onCorrectTriage: (id: string) => void;
 }) {
   const [module, setModule] = useState<OperatorModule>('dashboard');
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
@@ -117,18 +120,21 @@ export function OperatorApp({ properties, rooms, residents, complianceDecisions,
                     <article className="incident-card" key={incident.id}>
                       <div className="incident-card__meta"><span className="mono">{incident.code}</span><Badge tone={urgencyTone(incident.triage?.urgency)}>{incident.triage?.urgency ?? 'Analizando'}</Badge></div>
                       <h3>{incident.title}</h3><p>{incident.description}</p>
-                      <div className="ai-note" aria-live="polite"><Gauge /><span><strong>{incident.triageStatus === 'pending' ? 'Analizando incidencia…' : incident.triageStatus === 'failed' ? 'Revisión manual requerida' : 'Clasificación asistida'}</strong>{incident.triage?.reason ?? 'Calculando categoría, prioridad, proveedor y SLA.'}{incident.triage && <small>{providers.find((provider) => provider.id === incident.triage?.suggestedProviderId)?.name} · SLA {incident.triage.slaHours} h · {Math.round(incident.triage.confidence * 100)}% confianza</small>}</span></div>
+                      <div className="ai-note" aria-live="polite"><Gauge /><span><strong>{incident.triageStatus === 'pending' ? 'Analizando incidencia…' : incident.triageStatus === 'failed' ? 'Revisión manual requerida' : incident.triage?.requiresHumanReview ? `Confianza baja · ${Math.round(incident.triage.confidence * 100)}% · Revisión humana` : 'Clasificación asistida'}</strong>{incident.triage?.reason ?? 'Calculando categoría, prioridad, proveedor y SLA.'}{incident.triage && <small>{providers.find((provider) => provider.id === incident.triage?.suggestedProviderId)?.name} · SLA {incident.triage.slaHours} h · {Math.round(incident.triage.confidence * 100)}% confianza</small>}</span></div>
                       <div className="incident-card__tags">
                         {incident.triage?.category && <Badge>{incident.triage.category}</Badge>}
                         {incident.commonArea && <Badge tone="accent">Zona común</Badge>}
+                        {incident.attachmentIds.length > 0 && <Badge tone="accent">{incident.attachmentIds.length} adjunto{incident.attachmentIds.length > 1 ? 's' : ''} simulado{incident.attachmentIds.length > 1 ? 's' : ''}</Badge>}
                       </div>
                       <small>{properties.find((item) => item.id === incident.propertyId)?.name} · {incident.createdAt}</small>
                       {status !== 'Resuelta' && (
                         <div className="incident-actions">
-                          {status === 'Nueva' && incident.triageStatus === 'classified' && <button onClick={() => onConfirmTriage(incident.id)}>Confirmar proveedor</button>}
+                          {status === 'Nueva' && incident.triageStatus === 'classified' && <button onClick={() => onConfirmTriage(incident.id)}>{incident.triage?.requiresHumanReview ? 'Aceptar recomendación' : 'Confirmar proveedor'}</button>}
+                          {status === 'Nueva' && incident.triageStatus === 'classified' && incident.triage?.requiresHumanReview && <button className="button-secondary" onClick={() => onCorrectTriage(incident.id)}>Cambiar recomendación</button>}
                           <button className="button-secondary" onClick={() => onIncidentStatus(incident.id, 'Resuelta')}><Check /> Resolver</button>
                         </div>
                       )}
+                      <small>Historial: {incidentEvents.filter((event) => event.incidentId === incident.id).length} eventos auditados · {attachments.filter((attachment) => attachment.incidentId === incident.id).length} adjuntos</small>
                     </article>
                   ))}
                 </div>

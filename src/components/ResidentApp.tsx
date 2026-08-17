@@ -1,15 +1,15 @@
 import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, FileText, House, ImagePlus, LoaderCircle, Send, ShieldCheck, UserRound, X } from 'lucide-react';
 import { useState } from 'react';
-import type { Incident, NewIncidentInput, Property, Resident, Room } from '../domain/types';
+import type { Incident, NewIncidentInput, Property, Resident, Room, VerificationSession } from '../domain/types';
 
 type ResidentScreen = 'onboarding' | 'home' | 'report' | 'success';
-type VerificationState = 'idle' | 'processing' | 'verified';
-
-export function ResidentApp({ resident, property, room, incidents, onCreateIncident }: {
+export function ResidentApp({ resident, property, room, verificationSession, incidents, onStartVerification, onCreateIncident }: {
   resident: Resident;
   property: Property;
   room: Room;
+  verificationSession: VerificationSession;
   incidents: Incident[];
+  onStartVerification: () => void;
   onCreateIncident: (incident: NewIncidentInput) => string;
 }) {
   const [screen, setScreen] = useState<ResidentScreen>('onboarding');
@@ -17,7 +17,6 @@ export function ResidentApp({ resident, property, room, incidents, onCreateIncid
   const [email, setEmail] = useState('lucia@example.com');
   const [phone, setPhone] = useState('+34 600 123 456');
   const [contactError, setContactError] = useState('');
-  const [verification, setVerification] = useState<VerificationState>('idle');
   const [description, setDescription] = useState('La luz del pasillo parpadea desde esta mañana.');
   const [commonArea, setCommonArea] = useState(true);
   const [photoAdded, setPhotoAdded] = useState(false);
@@ -35,15 +34,12 @@ export function ResidentApp({ resident, property, room, incidents, onCreateIncid
       setStep(2);
       return;
     }
-    if (step === 2 && verification !== 'verified') return;
+    if (step === 2 && verificationSession.status !== 'verified') return;
     if (step < 3) setStep(3);
     else setScreen('home');
   };
 
-  const verifyIdentity = () => {
-    setVerification('processing');
-    window.setTimeout(() => setVerification('verified'), 650);
-  };
+  const verifyIdentity = () => onStartVerification();
 
   const submitIncident = () => {
     if (!description.trim()) return;
@@ -56,6 +52,7 @@ export function ResidentApp({ resident, property, room, incidents, onCreateIncid
         description: description.trim(),
         commonArea,
         source: 'Residente',
+        ...(photoAdded ? { attachment: { type: 'image' as const, mimeType: 'image/jpeg' } } : {}),
       });
       setCreatedIncidentCode(code);
       setIsSending(false);
@@ -65,7 +62,6 @@ export function ResidentApp({ resident, property, room, incidents, onCreateIncid
 
   const resetOnboarding = () => {
     setStep(1);
-    setVerification('idle');
     setContactError('');
     setScreen('onboarding');
   };
@@ -79,10 +75,10 @@ export function ResidentApp({ resident, property, room, incidents, onCreateIncid
             <div className="step-track" aria-label={`Paso ${step} de 3`}>{[1, 2, 3].map((item) => <span className={item <= step ? 'is-active' : ''} key={item} />)}</div>
             <section className="onboarding-panel">
               {step === 1 && <><span className="onboarding-icon"><UserRound /></span><p className="overline">Paso 1 de 3</p><h1>Empecemos por ti.</h1><p>Confirma cómo podemos avisarte durante tu estancia.</p><label>Email<input aria-invalid={Boolean(contactError)} type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label><label>Teléfono<input aria-invalid={Boolean(contactError)} type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>{contactError && <p className="form-error" role="alert">{contactError}</p>}</>}
-              {step === 2 && <><span className="onboarding-icon"><Camera /></span><p className="overline">Paso 2 de 3</p><h1>Verifica tu identidad.</h1><p>Comprobamos los datos necesarios al momento. La imagen del documento no se conserva.</p><button className={verification === 'verified' ? 'document-action is-success' : 'document-action'} disabled={verification === 'processing'} aria-busy={verification === 'processing'} onClick={verifyIdentity}>{verification === 'processing' ? <><span className="spin"><LoaderCircle /></span> Extrayendo datos…</> : verification === 'verified' ? <><CircleCheck /> Identidad verificada</> : <><FileText /> Simular verificación</>}</button><small className="privacy-copy"><ShieldCheck /> Procesamiento efímero · sin copia almacenada</small></>}
+              {step === 2 && <><span className="onboarding-icon"><Camera /></span><p className="overline">Paso 2 de 3</p><h1>Verifica tu identidad.</h1><p>Comprobamos los datos necesarios al momento. La imagen del documento no se conserva.</p><button className={verificationSession.status === 'verified' ? 'document-action is-success' : 'document-action'} disabled={verificationSession.status === 'processing'} aria-busy={verificationSession.status === 'processing'} onClick={verifyIdentity}>{verificationSession.status === 'processing' ? <><span className="spin"><LoaderCircle /></span> Extrayendo datos…</> : verificationSession.status === 'verified' ? <><CircleCheck /> Identidad verificada</> : <><FileText /> Simular verificación</>}</button><small className="privacy-copy"><ShieldCheck /> Procesamiento efímero · sin copia almacenada</small></>}
               {step === 3 && <><span className="onboarding-icon onboarding-icon--success"><CircleCheck /></span><p className="overline">Paso 3 de 3</p><h1>Todo preparado.</h1><p>Revisa los datos antes de entrar en tu espacio.</p><dl className="review-list"><div><dt>Alojamiento</dt><dd>{property.name}</dd></div><div><dt>Habitación</dt><dd>{room.label}</dd></div><div><dt>Contacto</dt><dd>{email}</dd></div><div><dt>Entrada</dt><dd>18 ago, desde las 15:00</dd></div></dl></>}
             </section>
-            <button className="resident-primary" disabled={step === 2 && verification !== 'verified'} onClick={continueOnboarding}>{step === 3 ? 'Entrar en mi espacio' : 'Continuar'} <ArrowRight /></button>
+            <button className="resident-primary" disabled={step === 2 && verificationSession.status !== 'verified'} onClick={continueOnboarding}>{step === 3 ? 'Entrar en mi espacio' : 'Continuar'} <ArrowRight /></button>
           </>
         )}
         {screen === 'home' && (

@@ -1,4 +1,4 @@
-import type { AuditEvent, ComplianceDecision, Incident, Property, Provider, Reservation, Resident, Room, Tenant } from '../domain/types';
+import type { AuditEvent, ComplianceDecision, Incident, IncidentEvent, Property, Provider, Reservation, Resident, Room, Tenant, VerificationSession } from '../domain/types';
 
 export const tenant: Tenant = { id: '00000000-0000-4000-8000-000000000001', code: 'TEN-001', name: 'Colivia Madrid' };
 
@@ -19,7 +19,7 @@ export const rooms: Room[] = [
 ];
 
 export const residents: Resident[] = [
-  { id: '30000000-0000-4000-8000-000000004401', code: 'RES-4401', firstName: 'Lucía', roomId: rooms[1].id, propertyId: properties[0].id, origin: 'Airbnb', documentStatus: 'Verificada', contractStatus: 'Firmado', depositStatus: 'Depositada' },
+  { id: '30000000-0000-4000-8000-000000004401', code: 'RES-4401', firstName: 'Lucía', roomId: rooms[1].id, propertyId: properties[0].id, origin: 'Airbnb', documentStatus: 'Pendiente', contractStatus: 'Firmado', depositStatus: 'Depositada' },
   { id: '30000000-0000-4000-8000-000000004402', code: 'RES-4402', firstName: 'Juan', roomId: rooms[0].id, propertyId: properties[0].id, origin: 'Directa', documentStatus: 'Pendiente', contractStatus: 'Firmado', depositStatus: 'Pendiente' },
   { id: '30000000-0000-4000-8000-000000004403', code: 'RES-4403', firstName: 'Marta', roomId: rooms[7].id, propertyId: properties[1].id, origin: 'Booking', documentStatus: 'Verificada', contractStatus: 'Firmado', depositStatus: 'Depositada' },
   { id: '30000000-0000-4000-8000-000000004404', code: 'RES-4404', firstName: 'Amir', roomId: rooms[10].id, propertyId: properties[2].id, origin: 'Airbnb', documentStatus: 'Verificada', contractStatus: 'Pendiente', depositStatus: 'Depositada' },
@@ -41,10 +41,27 @@ export const providers: Provider[] = [
   { id: 'provider-mantenimiento-centro', code: 'PRV-103', name: 'Mantenimiento Centro', category: 'Mantenimiento', phone: '+34 910 001 103' },
 ];
 
+export const initialVerificationSessions: VerificationSession[] = [
+  { id: '70000000-0000-4000-8000-000000004401', residentId: residents[0].id, status: 'pending', extractedFields: [] },
+];
+
 export const initialIncidents: Incident[] = [
-  { id: '60000000-0000-4000-8000-000000000301', code: 'INC-301', propertyId: properties[0].id, residentId: residents[0].id, title: 'Agua caliente intermitente', description: 'La ducha pierde temperatura después de unos minutos.', status: 'Nueva', triageStatus: 'classified', triage: { category: 'Fontanería', urgency: 'Alta', confidence: 0.91, reason: 'Posible fallo de caldera; afecta a un servicio esencial.', suggestedProviderId: providers[0].id, slaHours: 2, requiresHumanReview: false }, commonArea: false, source: 'Residente', createdAt: '17 ago · 09:42' },
-  { id: '60000000-0000-4000-8000-000000000302', code: 'INC-302', propertyId: properties[1].id, title: 'Luz del rellano', description: 'La luminaria de la segunda planta no enciende.', status: 'En curso', triageStatus: 'confirmed', triage: { category: 'Electricidad', urgency: 'Media', confidence: 0.89, reason: 'Zona común; puede impactar a varios residentes.', suggestedProviderId: providers[1].id, slaHours: 4, requiresHumanReview: false }, assignedProviderId: providers[1].id, commonArea: true, source: 'Residente', createdAt: '16 ago · 18:10' },
-  { id: '60000000-0000-4000-8000-000000000298', code: 'INC-298', propertyId: properties[2].id, title: 'Mando de acceso', description: 'El mando se resincronizó en recepción.', status: 'Resuelta', triageStatus: 'confirmed', triage: { category: 'Accesos', urgency: 'Baja', confidence: 0.96, reason: 'Incidencia cerrada tras comprobar el acceso.', suggestedProviderId: providers[2].id, slaHours: 24, requiresHumanReview: false }, assignedProviderId: providers[2].id, commonArea: false, source: 'Operador', createdAt: '15 ago · 11:05' },
+  { id: '60000000-0000-4000-8000-000000000301', code: 'INC-301', propertyId: properties[0].id, residentId: residents[0].id, title: 'Agua caliente intermitente', description: 'La ducha pierde temperatura después de unos minutos.', status: 'Nueva', triageStatus: 'classified', triage: { category: 'Fontanería', urgency: 'Alta', confidence: 0.91, reason: 'Posible fallo de caldera; afecta a un servicio esencial.', suggestedProviderId: providers[0].id, slaHours: 2, requiresHumanReview: false }, commonArea: false, attachmentIds: [], source: 'Residente', createdAt: '17 ago · 09:42' },
+  { id: '60000000-0000-4000-8000-000000000302', code: 'INC-302', propertyId: properties[1].id, title: 'Luz del rellano', description: 'La luminaria de la segunda planta no enciende.', status: 'En curso', triageStatus: 'confirmed', triage: { category: 'Electricidad', urgency: 'Media', confidence: 0.89, reason: 'Zona común; puede impactar a varios residentes.', suggestedProviderId: providers[1].id, slaHours: 4, requiresHumanReview: false }, assignedProviderId: providers[1].id, commonArea: true, attachmentIds: [], source: 'Residente', createdAt: '16 ago · 18:10' },
+  { id: '60000000-0000-4000-8000-000000000298', code: 'INC-298', propertyId: properties[2].id, title: 'Mando de acceso', description: 'El mando se resincronizó en recepción.', status: 'Resuelta', triageStatus: 'confirmed', triage: { category: 'Accesos', urgency: 'Baja', confidence: 0.96, reason: 'Incidencia cerrada tras comprobar el acceso.', suggestedProviderId: providers[2].id, slaHours: 24, requiresHumanReview: false }, assignedProviderId: providers[2].id, commonArea: false, attachmentIds: [], source: 'Operador', createdAt: '15 ago · 11:05' },
+];
+
+export const initialIncidentEvents: IncidentEvent[] = [
+  { id: 'IE-301-1', incidentId: initialIncidents[0].id, type: 'created', at: '09:42:00' },
+  { id: 'IE-301-2', incidentId: initialIncidents[0].id, type: 'triaged', at: '09:42:08', metadata: { confidence: 0.91, category: 'Fontanería' } },
+  { id: 'IE-302-1', incidentId: initialIncidents[1].id, type: 'created', at: '18:10:00' },
+  { id: 'IE-302-2', incidentId: initialIncidents[1].id, type: 'triaged', at: '18:10:08', metadata: { confidence: 0.89, category: 'Electricidad' } },
+  { id: 'IE-302-3', incidentId: initialIncidents[1].id, type: 'assigned', at: '18:11:00', metadata: { providerId: providers[1].id } },
+  { id: 'IE-302-4', incidentId: initialIncidents[1].id, type: 'status_changed', at: '18:11:02', metadata: { status: 'En curso' } },
+  { id: 'IE-298-1', incidentId: initialIncidents[2].id, type: 'created', at: '11:05:00' },
+  { id: 'IE-298-2', incidentId: initialIncidents[2].id, type: 'triaged', at: '11:05:08', metadata: { confidence: 0.96, category: 'Accesos' } },
+  { id: 'IE-298-3', incidentId: initialIncidents[2].id, type: 'assigned', at: '11:06:00', metadata: { providerId: providers[2].id } },
+  { id: 'IE-298-4', incidentId: initialIncidents[2].id, type: 'status_changed', at: '11:10:00', metadata: { status: 'Resuelta' } },
 ];
 
 export const initialEvents: AuditEvent[] = [

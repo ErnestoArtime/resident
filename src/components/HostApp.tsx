@@ -1,14 +1,16 @@
 import { AlertTriangle, ArrowRight, Building2, Check, LoaderCircle, Wrench } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { Incident, IncidentStatus, Property, Provider } from '../domain/types';
+import type { Incident, IncidentEvent, IncidentStatus, Property, Provider } from '../domain/types';
 import { Badge } from './Badge';
 
-export function HostApp({ properties, providers, incidents, onIncidentStatus, onConfirmTriage }: {
+export function HostApp({ properties, providers, incidents, incidentEvents, onIncidentStatus, onConfirmTriage, onCorrectTriage }: {
   properties: Property[];
   providers: Provider[];
   incidents: Incident[];
+  incidentEvents: IncidentEvent[];
   onIncidentStatus: (id: string, status: IncidentStatus) => void;
   onConfirmTriage: (id: string) => void;
+  onCorrectTriage: (id: string) => void;
 }) {
   const [selectedPropertyId, setSelectedPropertyId] = useState(properties[0]?.id ?? '');
   const openIncidents = useMemo(
@@ -32,9 +34,11 @@ export function HostApp({ properties, providers, incidents, onIncidentStatus, on
             <Badge tone={selectedIncident?.triageStatus === 'classified' ? 'danger' : selectedIncident?.triageStatus === 'confirmed' ? 'success' : 'neutral'}>
               {selectedIncident?.triageStatus === 'pending' ? 'Analizando' : selectedIncident?.triageStatus === 'confirmed' ? 'Proveedor asignado' : selectedIncident ? 'Requiere tu criterio' : 'Cola al día'}
             </Badge>
+            {selectedIncident?.triage?.requiresHumanReview && <Badge tone="warning">Confianza baja · {Math.round(selectedIncident.triage.confidence * 100)}% · Revisión humana</Badge>}
             <h2>{selectedIncident?.title ?? 'Sin incidencias abiertas'}</h2>
             <p>{selectedIncident?.triage?.reason ?? (selectedIncident ? 'Clasificando categoría, prioridad y proveedor…' : 'No hay decisiones pendientes en esta propiedad.')}</p>
             {selectedIncident?.triage && <p className="triage-recommendation"><strong>{suggestedProvider?.name}</strong> · SLA {selectedIncident.triage.slaHours} h · {Math.round(selectedIncident.triage.confidence * 100)}% confianza</p>}
+            {selectedIncident && <small>Historial: {incidentEvents.filter((event) => event.incidentId === selectedIncident.id).length} eventos auditados</small>}
           </div>
         </section>
         <section className="host-section">
@@ -52,7 +56,8 @@ export function HostApp({ properties, providers, incidents, onIncidentStatus, on
           <aside className="host-actionbar">
             <span>{selectedIncident.code} · {selectedIncident.triageStatus === 'pending' ? 'Triaje en curso' : selectedIncident.triageStatus === 'confirmed' ? 'Proveedor asignado' : 'Decisión pendiente'}</span>
             <div>
-              {selectedIncident.triageStatus === 'classified' && <button onClick={() => onConfirmTriage(selectedIncident.id)}>Confirmar proveedor</button>}
+              {selectedIncident.triageStatus === 'classified' && <button onClick={() => onConfirmTriage(selectedIncident.id)}>{selectedIncident.triage?.requiresHumanReview ? 'Aceptar recomendación' : 'Confirmar proveedor'}</button>}
+              {selectedIncident.triageStatus === 'classified' && selectedIncident.triage?.requiresHumanReview && <button className="button-secondary" onClick={() => onCorrectTriage(selectedIncident.id)}>Cambiar recomendación</button>}
               <button className="button-secondary" onClick={() => onIncidentStatus(selectedIncident.id, 'Resuelta')}><Check /> Resolver</button>
             </div>
           </aside>

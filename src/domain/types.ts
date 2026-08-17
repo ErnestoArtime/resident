@@ -87,6 +87,15 @@ export interface VerificationSession {
   documentDiscardedAt?: string;
 }
 
+export interface IncidentAttachment {
+  id: string;
+  incidentId: string;
+  type: 'image';
+  storageKey?: string;
+  mimeType: string;
+  createdAt: string;
+}
+
 export interface Provider {
   id: string;
   code: string;
@@ -117,6 +126,7 @@ export interface Incident {
   triage?: TriageResult;
   assignedProviderId?: string;
   commonArea: boolean;
+  attachmentIds: string[];
   source: 'Residente' | 'Operador';
   createdAt: string;
 }
@@ -136,4 +146,5 @@ export interface AuditEvent {
   at: string;
 }
 
-export type NewIncidentInput = Pick<Incident, 'propertyId' | 'residentId' | 'title' | 'description' | 'commonArea' | 'source'>;
+export type NewIncidentAttachment = Pick<IncidentAttachment, 'type' | 'mimeType'>;
+export type NewIncidentInput = Pick<Incident, 'propertyId' | 'residentId' | 'title' | 'description' | 'commonArea' | 'source'> & { attachment?: NewIncidentAttachment };
