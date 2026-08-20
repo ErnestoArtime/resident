@@ -16,7 +16,7 @@ export interface Membership {
   id: string;
   tenantId: string;
   userId: string;
-  role: 'operator' | 'host' | 'resident';
+  role: 'owner' | 'admin' | 'operator' | 'host' | 'auditor' | 'resident';
 }
 
 export interface Property {
@@ -134,7 +134,7 @@ export interface Incident {
 export interface IncidentEvent {
   id: string;
   incidentId: string;
-  type: 'created' | 'triaged' | 'assigned' | 'status_changed';
+  type: 'created' | 'triaged' | 'triage_failed' | 'assigned' | 'status_changed';
   at: string;
   metadata?: Record<string, string | number | boolean>;
 }

@@ -84,7 +84,7 @@ export function ResidentApp({ resident, property, room, verificationSession, inc
         {screen === 'home' && (
           <>
             <header className="resident-home-header"><div><p>{property.name} · Hab. {room.label}</p><h1>Hola, {resident.firstName}.</h1></div><span className="avatar">{resident.firstName.slice(0, 1)}</span></header>
-            <section className="stay-card"><span><House /></span><div><p>Tu estancia</p><h2>Todo listo para llegar</h2><small>Acceso disponible desde mañana a las 15:00</small></div></section>
+            <section className="stay-card"><span><House /></span><div><p>Tu estancia</p><h2>Todo listo para llegar</h2><small>Acceso disponible desde el 18 ago a las 15:00</small></div></section>
             {createdIncident && <section className="resident-incident-status" aria-live="polite"><small>{createdIncident.code}</small><strong>{createdIncident.triageStatus === 'pending' ? 'Analizando tu aviso' : createdIncident.status === 'En curso' ? 'Técnico asignado' : 'Aviso clasificado'}</strong><span>{createdIncident.triage?.reason ?? 'Estamos buscando el equipo adecuado.'}</span></section>}
             <section className="resident-options"><h2>¿Qué necesitas?</h2><button onClick={() => setScreen('report')}><span><ImagePlus /></span><span><strong>Comunicar una incidencia</strong><small>Cuéntanos qué ocurre y te mantenemos al día.</small></span><ArrowRight /></button></section>
           </>

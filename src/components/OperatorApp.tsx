@@ -55,7 +55,7 @@ export function OperatorApp({ properties, rooms, residents, complianceDecisions,
           <>
             <header className="page-heading">
               <div><p>Hoy, 17 de agosto</p><h1>Centro de operaciones</h1></div>
-              <Badge tone="success"><span className="live-dot" /> Sincronización activa</Badge>
+              <Badge tone="neutral"><span className="live-dot" /> Demo sincronizada</Badge>
             </header>
             <section className="metric-strip" aria-label="Indicadores principales">
               <article><span>Ocupación</span><strong>{occupied}/{capacity}</strong><small>habitaciones activas</small></article>
@@ -80,7 +80,7 @@ export function OperatorApp({ properties, rooms, residents, complianceDecisions,
                 </div>
               </article>
               <article className="system-terminal" aria-label="Registro de auditoría">
-                <div className="terminal-heading"><span><i /> Registro auditable</span><code>LIVE</code></div>
+                <div className="terminal-heading"><span><i /> Registro auditable</span><code>DEMO</code></div>
                 <div className="terminal-body">
                   {events.map((event) => (
                     <p key={event.id}><time>{event.at}</time><b className={`event-${event.type.toLowerCase()}`}>[{event.type}]</b><span>{event.message}</span></p>

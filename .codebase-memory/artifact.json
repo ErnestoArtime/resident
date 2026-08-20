@@ -1,11 +1,11 @@
 {
     "schema_version": 1,
-    "commit": "64107bf3d496994b943ef26e2847365dc24f7b0f",
-    "indexed_at": "2026-08-17T21:38:47Z",
+    "commit": "cfd44c0488ac135f3cf209f718fff4f8689eac47",
+    "indexed_at": "2026-08-20T06:04:33Z",
     "project": "home-ernesto-proyectos-resident",
     "nodes": 325,
-    "edges": 391,
+    "edges": 381,
     "original_size": 2097152,
-    "compressed_size": 160154,
+    "compressed_size": 159822,
     "compression_level": 3
 }

@@ -32,6 +32,8 @@ export function App() {
   }, []);
   const startVerification = () => {
     const resident = residentRecords[0];
+    const session = verificationSessions.find((item) => item.residentId === resident.id);
+    if (!session || session.status === 'processing' || session.status === 'verified') return;
     setVerificationSessions((current) => current.map((session) => session.residentId === resident.id ? { ...session, status: 'processing' } : session));
     log('INFO', `${resident.code} inicia verificación documental`);
     window.setTimeout(() => {
@@ -83,7 +85,7 @@ export function App() {
       })
       .catch(() => {
         setIncidents((current) => current.map((item) => item.id === id ? { ...item, triageStatus: 'failed' } : item));
-        recordIncidentEvent(id, 'triaged', { failed: true });
+        recordIncidentEvent(id, 'triage_failed', { failed: true });
         log('WARN', `${code}: triaje no disponible; revisión manual requerida`);
       });
 
